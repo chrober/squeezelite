@@ -268,12 +268,38 @@ public class SettingsActivity extends AppCompatActivity {
                 if (sharedPreferences.getBoolean(Prefs.AUTOSTOP_BT_KEY, false)) {
                     activity.checkBtPermission();
                 }
+            } else if (Prefs.AUTOSTART_ANDROID_AUTO_KEY.equals(key)) {
+                if (sharedPreferences.getBoolean(Prefs.AUTOSTART_ANDROID_AUTO_KEY, false)) {
+                    activity.checkBtPermission();
+                }
             } else {
                 updateSummary(key);
             }
         }
 
+        private int lookaheadMax() {
+            try {
+                return Integer.parseInt(getPreferenceManager().getSharedPreferences().getString(Prefs.LOOKAHEAD_MAX_KEY, Prefs.DEFAULT_LOOKAHEAD_MAX));
+            } catch (NumberFormatException e) {
+                return Integer.parseInt(Prefs.DEFAULT_LOOKAHEAD_MAX);
+            }
+        }
+
+        @Override
+        public void onDisplayPreferenceDialog(@NonNull Preference preference) {
+            if (preference instanceof BufferPreference) {
+                BufferPreferenceDialog dialog = BufferPreferenceDialog.newInstance(preference.getKey());
+                dialog.setTargetFragment(this, 0);
+                dialog.show(getParentFragmentManager(), "BufferPreferenceDialog");
+                return;
+            }
+            super.onDisplayPreferenceDialog(preference);
+        }
+
         private void updateSummary(String key) {
+            if (Prefs.LOOKAHEAD_MAX_KEY.equals(key)) {
+                key = Prefs.STREAM_BUFFER_KEY; // shown in the dynamic buffer's summary
+            }
             Utils.debug(key);
             Preference pref = getPreferenceManager().findPreference(key);
             if (pref != null) {
@@ -290,6 +316,8 @@ public class SettingsActivity extends AppCompatActivity {
                         } else {
                             pref.setSummary(lp.getEntry());
                         }
+                    } else if (Prefs.STREAM_BUFFER_KEY.equals(key) && Prefs.STREAM_BUFFER_DYNAMIC.equals(lp.getValue())) {
+                        pref.setSummary(getString(R.string.buffer_dynamic_summary, lookaheadMax()));
                     } else {
                         pref.setSummary(lp.getEntry());
                     }
@@ -343,13 +371,15 @@ public class SettingsActivity extends AppCompatActivity {
             SwitchPreferenceCompat useIdPref = getPreferenceManager().findPreference(Prefs.USE_BT_ID_KEY);
             SwitchPreferenceCompat autoStartPref = getPreferenceManager().findPreference(Prefs.AUTOSTART_BT_KEY);
             SwitchPreferenceCompat autoStopPref = getPreferenceManager().findPreference(Prefs.AUTOSTOP_BT_KEY);
+            SwitchPreferenceCompat androidAutoPref = getPreferenceManager().findPreference(Prefs.AUTOSTART_ANDROID_AUTO_KEY);
 
-            if (useIdPref==null || useIdPref.isChecked() || autoStartPref==null || autoStartPref.isChecked() || autoStopPref==null || autoStopPref.isChecked()) {
+            if (useIdPref==null || useIdPref.isChecked() || autoStartPref==null || autoStartPref.isChecked() || autoStopPref==null || autoStopPref.isChecked() || androidAutoPref==null || androidAutoPref.isChecked()) {
                 SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(getContext());
                 SharedPreferences.Editor editor = sharedPreferences.edit();
                 editor.putBoolean(Prefs.USE_BT_ID_KEY, false);
                 editor.putBoolean(Prefs.AUTOSTART_BT_KEY, false);
                 editor.putBoolean(Prefs.AUTOSTOP_BT_KEY, false);
+                editor.putBoolean(Prefs.AUTOSTART_ANDROID_AUTO_KEY, false);
                 editor.apply();
                 if (useIdPref != null && useIdPref.isChecked()) {
                     useIdPref.setChecked(false);
@@ -359,6 +389,9 @@ public class SettingsActivity extends AppCompatActivity {
                 }
                 if (autoStopPref != null && autoStopPref.isChecked()) {
                     autoStopPref.setChecked(false);
+                }
+                if (androidAutoPref != null && androidAutoPref.isChecked()) {
+                    androidAutoPref.setChecked(false);
                 }
             }
         }
